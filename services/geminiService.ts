@@ -1,11 +1,22 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import type { CalorieResponse } from '../types';
 
-if (!process.env.API_KEY) {
-    throw new Error("API_KEY environment variable not set");
+export class MissingGeminiKeyError extends Error {
+    constructor() {
+        super("AI features are unavailable because the Gemini API key is missing. You can still edit your daily goal.");
+    }
 }
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+let client: GoogleGenAI | undefined;
+
+function getGeminiClient(): GoogleGenAI {
+    const apiKey = process.env.API_KEY?.trim();
+    if (!apiKey) {
+        throw new MissingGeminiKeyError();
+    }
+    client ??= new GoogleGenAI({ apiKey });
+    return client;
+}
 
 const calorieResponseSchema = {
     type: Type.OBJECT,
@@ -55,10 +66,10 @@ export const calculateCaloriesFromGemini = async (
     imageBase64?: string,
     imageMimeType?: string
 ): Promise<CalorieResponse> => {
-
+    const ai = getGeminiClient();
     const model = 'gemini-2.5-flash';
     const parts: any[] = [];
-    let basePrompt = `You are an expert nutritionist AI named NutraMind. Your task is to analyze the user's meal and estimate the total calories. Provide a breakdown for each item and offer a brief, positive piece of advice. Return the analysis in a structured JSON format.`;
+    const basePrompt = `You are an expert nutritionist AI named NutraMind. Your task is to analyze the user's meal and estimate the total calories. Provide a breakdown for each item and offer a brief, positive piece of advice. Return the analysis in a structured JSON format.`;
 
     if (imageBase64 && imageMimeType) {
         parts.push(fileToGenerativePart(imageBase64, imageMimeType));
@@ -98,6 +109,7 @@ export const calculateCaloriesFromGemini = async (
 
 
 export const getAiSuggestion = async (userInput: string): Promise<string> => {
+    const ai = getGeminiClient();
     const prompt = `You are a helpful AI assistant specializing in nutrition and meal planning called NutraMind. The user wants suggestions. User request: "${userInput}". Provide a friendly, helpful, and concise response. Use markdown for formatting lists or important points.`;
     try {
         const response = await ai.models.generateContent({

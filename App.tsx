@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { calculateCaloriesFromGemini } from './services/geminiService';
+import { calculateCaloriesFromGemini, MissingGeminiKeyError } from './services/geminiService';
 import type { CalorieResponse, MealEntry } from './types';
 import { FoodInputForm } from './components/FoodInputForm';
 import { CalorieDisplay } from './components/CalorieDisplay';
@@ -36,8 +36,12 @@ const App: React.FC = () => {
       setMealHistory(prev => [newEntry, ...prev]);
       setCalorieResponse(response);
     } catch (err) {
-      console.error('Error from Gemini API:', err);
-      setError('Sorry, I couldn\'t calculate the calories. The AI model might be busy or the input was unclear. Please try again.');
+      if (err instanceof MissingGeminiKeyError) {
+        setError(err.message);
+      } else {
+        console.error('Error from Gemini API:', err);
+        setError('Sorry, I couldn\'t calculate the calories. The AI model might be busy or the input was unclear. Please try again.');
+      }
     } finally {
       setIsLoading(false);
     }
