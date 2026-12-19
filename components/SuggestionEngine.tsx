@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getAiSuggestion } from '../services/geminiService';
+import { getAiSuggestion, MissingGeminiKeyError } from '../services/geminiService';
 import { LoadingSpinner } from './LoadingSpinner';
 import { ErrorDisplay } from './ErrorDisplay';
 
@@ -21,7 +21,9 @@ export const SuggestionEngine: React.FC = () => {
             const result = await getAiSuggestion(userInput);
             setSuggestion(result);
         } catch (err) {
-            setError('Sorry, I couldn\'t get a suggestion at this time. The AI might be busy. Please try again later.');
+            setError(err instanceof MissingGeminiKeyError
+                ? err.message
+                : 'Sorry, I couldn\'t get a suggestion at this time. The AI might be busy. Please try again later.');
         } finally {
             setIsLoading(false);
         }
