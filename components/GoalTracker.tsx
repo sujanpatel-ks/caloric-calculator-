@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { MealEntry } from '../types';
 
 interface GoalTrackerProps {
@@ -12,10 +12,33 @@ export const GoalTracker: React.FC<GoalTrackerProps> = ({ mealHistory, dailyGoal
   const [isEditing, setIsEditing] = useState(false);
   const [goalInput, setGoalInput] = useState(dailyGoal.toString());
 
+  const [today, setToday] = useState(() => new Date().toDateString());
+
+  useEffect(() => {
+    let timer: number;
+    function refreshDay() {
+      window.clearTimeout(timer);
+      const now = new Date();
+      setToday(now.toDateString());
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      timer = window.setTimeout(refreshDay, midnight.getTime() - now.getTime());
+    }
+
+    refreshDay();
+    document.addEventListener('visibilitychange', refreshDay);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', refreshDay);
+    };
+  }, []);
+
   const totalCaloriesToday = useMemo(() => {
-    // In a real app, you'd filter by date. For this session-based app, we sum all.
-    return mealHistory.reduce((sum, entry) => sum + entry.response.totalCalories, 0);
-  }, [mealHistory]);
+    return mealHistory.reduce((sum, entry) => {
+      const mealDay = new Date(entry.id).toDateString();
+      return mealDay === today ? sum + entry.response.totalCalories : sum;
+    }, 0);
+  }, [mealHistory, today]);
 
   const progress = dailyGoal > 0 ? Math.min((totalCaloriesToday / dailyGoal) * 100, 100) : 0;
   const remainingCalories = Math.max(0, dailyGoal - totalCaloriesToday);
